@@ -1,0 +1,260 @@
+﻿@{
+    ViewData["Title"] = "Membership";
+}
+
+<style>
+    .dataTables_filter {
+        float: right;
+        margin-bottom: 15px;
+    }
+
+    .swal2-popup {
+        width: 500px;
+    }
+
+    .swal2-input {
+        height: 35px !important;
+        font-size: 14px !important;
+        border-radius: 6px !important;
+        border: 1px solid #ced4da !important;
+        margin: 5px 0 !important;
+        width: 100% !important;
+    }
+
+        .swal2-input:focus {
+            border: 1px solid #0d6efd !important;
+            box-shadow: none !important;
+        }
+
+    #main {
+        margin: 0 50px 50px 50px;
+    }
+
+    table span {
+        color: red;
+    }
+
+    td:first-child {
+        width: 20%;
+    }
+
+    input[readonly] {
+        background: #f0f0f0
+    }
+
+    #MemberTable {
+        width: 100% !important;
+        table-layout: auto;
+    }
+
+        #MemberTable th, #MemberTable td {
+            white-space: nowrap;
+        }
+</style>
+
+<div id="main">
+    <div class="d-flex justify-content-between mb-3">
+        <h3 class="fw-bold">Membership List</h3>
+        <button class="btn btn-primary" onclick="addMember()">+ Add Member</button>
+    </div>
+    <table id="MemberTable" class="table table-bordered table-striped text-center">
+        <thead class="table-dark">
+            <tr>
+                <th style="text-align: center">Id</th>
+                <th style="text-align: center">Name</th>
+                <th style="text-align: center">Aadhar</th>
+                <th style="text-align: center">Email</th>
+                <th style="text-align: center">Phone</th>
+                <th style="text-align: center">DOB</th>
+                <th style="text-align: center">Address</th>
+                <th style="text-align: center">DOJ</th>
+                <th style="text-align: center">Fine</th>
+                <th style="text-align: center">Action</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+@section Scripts {
+    <script>
+        var table;
+        /* ================= FORM ================= */
+        var memberForm = `
+              <table style="width:100%">
+              <tr id="mid">
+                <td>Id</td>
+                <td><input id="swId" class="swal2-input" readonly></td>
+              </tr>
+              <tr>
+                <td>Name<span>*</span></td>
+                <td><input id="swName" class="swal2-input"></td>
+              </tr>
+              <tr>
+                <td>Aadhar<span>*</span></td>
+                <td><input id="swAadhar" class="swal2-input"></td>
+              </tr>
+              <tr>
+                <td>Email</td>
+                <td><input id="swEmail" class="swal2-input"></td>
+              </tr>
+              <tr>
+                <td>Phone<span>*</span></td>
+                <td><input id="swPhone" class="swal2-input"></td>
+              </tr>
+              <tr>
+                <td>DOB<span>*</span></td>
+                <td><input id="swDOB" type="date" class="swal2-input"></td>
+              </tr>
+              <tr>
+                <td>Address<span>*</span></td>
+                <td><input id="swAddress" class="swal2-input"></td>
+              </tr>
+              <tr id="trDOJ">
+                <td>DOJ</td>
+                <td><input id="swDOJ" class="swal2-input" readonly></td>
+              </tr>
+              <tr id="trFine">
+                <td>Due Fine</td>
+                <td><input id="swFine" class="swal2-input" readonly></td>
+              </tr>
+              </table>
+              `;
+        /* ================= DATATABLE ================= */
+        $(document).ready(function () {
+          table = $("#MemberTable").DataTable({
+            ajax: {
+              url: "/Membership/GetAllMemberships",
+              type: "GET",
+              dataSrc: "data"
+            },
+            columns: [
+              { data: "memberId" },
+              { data: "memberName" },
+              { data: "memberAadharNo" },
+              { data: "memberEmail" },
+              { data: "memberPhoneNo" },
+              { data: "memberDOB" },
+              { data: "memberAddress" },
+              { data: "memberDOJ" },
+              {data: "memberDueFine",
+                render: function (data) {
+                  return "₹" + parseFloat(data).toFixed(2);
+                }
+              },
+              {data: "memberId",
+                render: function (data, type, row) {
+                  return `
+              <button class="btn btn-sm btn-warning" onclick="editMember('${row.memberId}')">Edit</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteMember('${row.memberId}')">Delete</button>
+              `;
+                }
+              }
+            ]
+          });
+        });
+
+        /* ================= ADD MEMBER ================= */
+        function addMember() {
+          Swal.fire({
+            title: "Add Member",
+            html: memberForm,
+            showCancelButton: true,
+            confirmButtonText: "Save",
+            didOpen: () => {
+              $("#mid").hide()
+              $("#trDOJ").hide()
+              $("#trFine").hide()
+              numberValidation()
+            },
+            preConfirm: validateMember
+          }).then((result) => {
+            if (result.isConfirmed) {
+              $.post("/Membership/AddMembership", result.value, function () {
+                Swal.fire("Success", "Member Added", "success")
+                table.ajax.reload()
+              })
+            }
+          })
+        }
+
+        /* ================= EDIT MEMBER ================= */
+        function editMember(id) {
+          $.get("/Membership/GetMembershipById?id=" + id, function (member) {
+            Swal.fire({
+              title: "Edit Member",
+              html: memberForm,
+              showCancelButton: true,
+              confirmButtonText: "Update",
+              didOpen: () => {
+                $("#swId").val(member.memberId)
+                $("#swName").val(member.memberName)
+                $("#swAadhar").val(member.memberAadharNo)
+                $("#swEmail").val(member.memberEmail)
+                $("#swPhone").val(member.memberPhoneNo)
+                $("#swDOB").val(member.memberDOB)
+                $("#swAddress").val(member.memberAddress)
+                $("#swDOJ").val(member.memberDOJ)
+                $("#swFine").val(member.memberDueFine)
+                numberValidation()
+              },
+              preConfirm: () => {
+                var data = validateMember()
+                if (!data) return false
+                data.MemberId = id
+                data.MemberDueFine = $("#swFine").val()
+                data.MemberDOJ = $("#swDOJ").val()
+                return data
+              }
+            }).then((result) => {
+              if (result.isConfirmed) {
+                $.post("/Membership/UpdateMembership", result.value, function () {
+                  Swal.fire("Updated", "Member Updated", "success")
+                  table.ajax.reload()
+                })
+              }
+            })
+          })
+        }
+        /* ================= DELETE ================= */
+        function deleteMember(id) {
+          Swal.fire({
+            title: "Delete this member?",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes Delete"
+          })
+            .then((result) => {
+              if (result.isConfirmed) {
+                $.post("/Membership/DeleteMembership?id=" + id, function () {
+                  Swal.fire("Deleted", "Member Removed", "success")
+                  table.ajax.reload()
+                })
+              }
+            })
+        }
+        /* ================= VALIDATION ================= */
+        function validateMember() {
+          if (!$("#swName").val() || !$("#swAadhar").val() || !$("#swPhone").val() || !$("#swDOB").val() || !$("#swAddress").val()) {
+            Swal.showValidationMessage("Please fill all required fields")
+            return false
+          }
+          return {
+            MemberName: $("#swName").val(),
+            MemberAadharNo: $("#swAadhar").val(),
+            MemberEmail: $("#swEmail").val(),
+            MemberPhoneNo: $("#swPhone").val(),
+            MemberDOB: $("#swDOB").val(),
+            MemberAddress: $("#swAddress").val()
+          }
+        }
+        /* ================= NUMBER VALIDATION ================= */
+        function numberValidation() {
+          $("#swPhone").on("input", function () {
+            this.value = this.value.replace(/[^0-9]/g, '')
+          })
+          $("#swAadhar").on("input", function () {
+            this.value = this.value.replace(/[^0-9]/g, '')
+          })
+        }
+    </script>
+}

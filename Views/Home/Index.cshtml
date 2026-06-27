@@ -1,0 +1,76 @@
+﻿@{
+    ViewData["Title"] = "Home Page";
+}
+
+<style>
+
+    #main {
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        margin-top: 50px;
+    }
+
+    #main a {
+        color: white !important;
+        text-decoration: none !important;
+    }
+
+    .card {
+        width: 20vw;
+        cursor: pointer;
+    }
+
+    .card-body {
+        height: 30vh;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        font-size: larger;
+    }
+
+</style>
+
+<div class="text-center">
+    <h1 class="display-4">Welcome</h1>
+</div>
+
+<div id="main">
+
+    <a asp-controller="Book" asp-action="Index">
+        <div class="card text-bg-primary mb-3">
+
+            <div class="card-body">
+                <h5 class="card-title">Book Card</h5>
+                <p class="card-text">Manage Book Details</p>
+            </div>
+
+        </div>
+    </a>
+
+
+    <a asp-controller="Membership" asp-action="Index">
+        <div class="card text-bg-secondary mb-3">
+
+            <div class="card-body">
+                <h5 class="card-title">Member Card</h5>
+                <p class="card-text">Manage Member Details</p>
+            </div>
+
+        </div>
+    </a>
+
+
+    <a asp-controller="IssueBooks" asp-action="Index">
+        <div class="card text-bg-success mb-3">
+
+            <div class="card-body">
+                <h5 class="card-title">Book Issue Card</h5>
+                <p class="card-text">Manage Book Issue</p>
+            </div>
+
+        </div>
+    </a>
+
+</div>

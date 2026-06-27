@@ -1,0 +1,276 @@
+﻿@{
+    ViewData["Title"] = "Issue Books";
+}
+
+<style>
+    .dataTables_filter {
+        float: right;
+        margin-bottom: 15px;
+    }
+
+    .swal2-popup {
+        width: 500px;
+    }
+
+    .swal2-input {
+        height: 35px !important;
+        font-size: 14px !important;
+        border-radius: 6px !important;
+        border: 1px solid #ced4da !important;
+        margin: 5px 0 !important;
+        width: 100% !important;
+    }
+
+    #swal2-html-container {
+        padding: 0 30px !important;
+    }
+
+    .swal2-input:focus {
+        border: 1px solid #0d6efd !important;
+        box-shadow: none !important;
+    }
+
+    #main {
+        margin: 0 50px 50px 50px;
+    }
+
+    table span {
+        color: red;
+    }
+
+    td:first-child {
+        width: 20%;
+    }
+
+    input[readonly] {
+        background: #f0f0f0
+    }
+
+    #BookTable {
+        width: 100% !important;
+        table-layout: auto;
+    }
+
+    #BookTable th,#BookTable td {
+        white-space: nowrap;
+    }
+
+    .swal2-popup {
+        padding: 20px 30px;
+    }
+
+    .swal2-input {
+        padding: 8px 12px !important;
+    }
+    .swal2-popup table{
+       width:100%;
+       border-collapse:collapse;
+    }
+
+    .swal2-popup td{
+        border:1px solid #ddd;
+        padding:6px;
+        text-align:left;
+    }
+</style>
+
+
+<div id="main">
+
+    <div class="d-flex justify-content-between mb-3">
+        <h3 class="fw-bold">Issued Books</h3>
+        <button class="btn btn-primary" onclick="issueBook()">+ Issue Book</button>
+    </div>
+    <table id="IssueTable" class="table table-bordered table-striped">
+        <thead class="table-dark">
+            <tr>
+                <th>Issue Id</th>
+                <th>Book Id</th>
+                <th>Member Id</th>
+                <th>Issue Date</th>
+                <th>Return Date</th>
+                <th>Late Fine</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        var table;
+        $(document).ready(function () {
+          table = $("#IssueTable").DataTable({
+              ajax: {
+              url: "/IssueBooks/GetAllIssueBooks",
+              type: "GET",
+              dataSrc: "data"
+              },
+            columns: [
+              { data: "issueId" },
+              { data: "bookId.bookId" },
+              { data: "memberId.memberId" },
+              { data: "issueDate" },
+              { data: "returnDate" },
+              { data: "lateFine" },
+              {data: null,
+                render: function (data) {
+                  let disabled = data.returnDate ? "disabled" : "";
+                  return `<button class="btn btn-sm btn-info" onclick="viewIssue('${data.issueId}')">View</button>
+                  <button class="btn btn-sm btn-success" onclick="returnBook('${data.issueId}')"
+                  ${disabled}>Return</button>`;
+                }
+              }
+            ]
+          });
+        });
+        /* ================= ISSUE BOOK ================= */
+        function issueBook() {
+          Swal.fire({
+            title: "Issue Book",
+            html: `<input id="bookId" class="swal2-input" placeholder="Enter Book Id">
+            <input id="memberId" class="swal2-input" placeholder="Enter Member Id">`,
+            showCancelButton: true,
+            confirmButtonText: "Issue",
+            preConfirm: () => {
+              const bookId = document.getElementById("bookId").value;
+              const memberId = document.getElementById("memberId").value;
+              if (!bookId || !memberId) {
+                Swal.showValidationMessage("Enter BookId and MemberId");
+                return false;
+              }
+              return { bookId, memberId };
+            }
+          }).then((result) => {
+            if (result.isConfirmed) {
+              $.ajax({
+                url: "/IssueBooks/IssueBook",
+                type: "POST",
+                contentType: "application/json",
+                data: JSON.stringify({
+                  bookId: { bookId: result.value.bookId },
+                  memberId: { memberId: result.value.memberId }
+                }),
+                success: function (res) {
+                  if (res.success) {
+                    Swal.fire("Success", "Book Issued", "success");
+                    table.ajax.reload();
+                  } else {
+                    Swal.fire("Error", res.message, "error");
+                  }
+                }
+              });
+            }
+          });
+        }
+
+        /* ================= RETURN BOOK ================= */
+        function returnBook(id) {
+          Swal.fire({
+            title: "Enter Password",
+            input: "password",
+            showCancelButton: true
+          }).then((result) => {
+            if (result.isConfirmed) {
+              $.ajax({
+                url: "/IssueBooks/ReturnBook",
+                type: "POST",
+                data: { id: id, password: result.value },
+                success: function (res) {
+                  if (res.success) {
+                    Swal.fire("Returned", "Book Returned Successfully", "success");
+                    table.ajax.reload();
+                  } else {
+                    Swal.fire("Error", res.message, "error");
+                  }
+                }
+              });
+            }
+          });
+        }
+        /* ================= VIEW DETAILS ================= */
+                    function viewIssue(id) {
+
+          let data = table.rows().data().toArray().find(x => x.issueId === id);
+
+          var viewDetails = `
+          <table style="width:100%">
+            <tr>
+              <td>Issue Id</td>
+              <td colspan="3">${data.issueId}</td>
+            </tr>
+
+            <tr>
+              <td>Member Id</td>
+              <td>${data.memberId.memberId}</td>
+              <td>Book Id</td>
+              <td>${data.bookId.bookId}</td>
+            </tr>
+
+            <tr>
+              <td>Member Name</td>
+              <td>${data.memberId.memberName}</td>
+              <td>Book Name</td>
+              <td>${data.bookId.bookName}</td>
+            </tr>
+
+            <tr>
+              <td>Member Aadhar No</td>
+              <td>${data.memberId.memberAadharNo}</td>
+              <td>Book Author</td>
+              <td>${data.bookId.bookAuthor}</td>
+            </tr>
+
+            <tr>
+              <td>Member Email</td>
+              <td>${data.memberId.memberEmail}</td>
+              <td>Book Category</td>
+              <td>${data.bookId.bookCategory}</td>
+            </tr>
+
+            <tr>
+              <td>Member Phone</td>
+              <td>${data.memberId.memberPhoneNo}</td>
+              <td>Book Available</td>
+              <td>${data.bookId.availableCopies}</td>
+            </tr>
+
+            <tr>
+              <td>Member DOB</td>
+              <td>${data.memberId.memberDOB}</td>
+              <td>Book Total</td>
+              <td>${data.bookId.totalCopies}</td>
+            </tr>
+
+            <tr>
+              <td>Member Address</td>
+              <td>${data.memberId.memberAddress}</td>
+              <td>Issue Date</td>
+              <td>${data.issueDate}</td>
+            </tr>
+
+            <tr>
+              <td>Member DOJ</td>
+              <td>${data.memberId.memberDOJ}</td>
+              <td>Return Date</td>
+              <td>${data.returnDate ?? "-"}</td>
+            </tr>
+
+            <tr>
+              <td>Member Fine</td>
+              <td>${data.memberId.memberDueFine}</td>
+              <td>Late Fine</td>
+              <td>${data.lateFine}</td>
+            </tr>
+          </table>`;
+
+          Swal.fire({
+            title: "Issue Details",
+            html: viewDetails,
+            width: '1200px'
+          });
+
+        }
+    </script>
+}

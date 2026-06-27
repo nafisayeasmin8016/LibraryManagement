@@ -1,0 +1,245 @@
+﻿@{
+    ViewData["Title"] = "Books";
+}
+
+<style>
+    .dataTables_filter {
+        float: right;
+        margin-bottom: 15px;
+    }
+
+    .swal2-popup {
+        width: 500px;
+    }
+
+    .swal2-input {
+        height: 35px !important;
+        font-size: 14px !important;
+        border-radius: 6px !important;
+        border: 1px solid #ced4da !important;
+        margin: 5px 0 !important;
+        width: 100% !important;
+    }
+
+        .swal2-input:focus {
+            border: 1px solid #0d6efd !important;
+            box-shadow: none !important;
+        }
+
+    #main {
+        margin: 0 50px 50px 50px;
+    }
+
+    table span {
+        color: red;
+    }
+
+    td:first-child {
+        width: 20%;
+    }
+
+    input[readonly] {
+        background: #f0f0f0
+    }
+
+    #BookTable {
+        width: 100% !important;
+        table-layout: auto;
+    }
+
+        #BookTable th, #BookTable td {
+            white-space: nowrap;
+        }
+</style>
+
+<div id="main">
+    <div class="d-flex justify-content-between mb-3">
+        <h3 class="fw-bold">Books</h3>
+        <button class="btn btn-primary" onclick="addBook()">+ Add Book</button>
+    </div>
+    <table id="BookTable" class="table table-bordered table-striped text-center">
+        <thead class="table-dark">
+            <tr>
+                <th style="text-align: center">Id</th>
+                <th style="text-align: center">Title</th>
+                <th style="text-align: center">Author</th>
+                <th style="text-align: center">Category</th>
+                <th style="text-align: center">Available</th>
+                <th style="text-align: center">Total</th>
+                <th style="text-align: center">Action</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        var table;
+        /* ================= FORM TEMPLATE ================= */
+        var bookForm = `<table style="width:100%" id="bookFormTable">
+              <tr id="trId">
+                <td>Id</td>
+                <td>
+                  <input id="swId" class="swal2-input" readonly>
+                </td>
+              </tr>
+              <tr id="trTitle">
+                <td>Title<span>*</span></td>
+                <td>
+                  <input id="swTitle" class="swal2-input">
+                </td>
+              </tr>
+              <tr id="trAuthor">
+                <td>Author</td>
+                <td>
+                  <input id="swAuthor" class="swal2-input">
+                </td>
+              </tr>
+              <tr id="trCategory">
+                <td>Category</td>
+                <td>
+                  <input id="swCategory" class="swal2-input">
+                </td>
+              </tr>
+              <tr id="trAvailable">
+                <td>Available</td>
+                <td>
+                  <input id="swAvail" type="number" class="swal2-input" readonly>
+                </td>
+              </tr>
+              <tr id="trTotal">
+                <td>Total<span>*</span></td>
+                <td>
+                  <div style="display:flex;width:100%;gap:5px">
+                    <button id="minusTotal" class="btn btn-sm btn-danger">-</button>
+                    <input id="swTotal" type="number" style="flex:1;text-align:center">
+                    <button id="plusTotal" class="btn btn-sm btn-success">+</button>
+                  </div>
+                </td>
+              </tr>
+            </table>`;
+        /* ================= LOAD TABLE ================= */
+        $(document).ready(function () {
+          table = $("#BookTable").DataTable({
+            ajax: {
+              url: "/Book/GetAllBooks",
+              type: "GET",
+              dataSrc: "data"
+            },
+            columns: [
+              { data: "bookId" },
+              { data: "bookTitle" },
+              { data: "bookAuthor" },
+              { data: "bookCategory" },
+              { data: "availableCopies" },
+              { data: "totalCopy" },
+              {data: "bookId",
+              render: function (data, type, row) {
+                return `<button class="btn btn-sm btn-warning" onclick="editBook('${row.bookId}')">Edit</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteBook('${row.bookId}')">Delete</button>`;
+                }
+              }
+            ]
+          });
+        });
+        /* ================= ADD BOOK ================= */
+        function addBook() {
+          Swal.fire({
+            title: "Add Book",
+            html: bookForm,
+            showCancelButton: true,
+            confirmButtonText: "Save",
+            didOpen: () => {
+              $("#swTotal").val(1);
+              $("#trId").hide();
+              $("#trAvailable").hide();
+              counterButtons()
+            },
+            preConfirm: validateBook
+          }).then((result) => {
+            if (result.isConfirmed) {
+              $.post("/Book/AddBook", result.value, function () {
+                Swal.fire("Success", "Book Added", "success")
+                table.ajax.reload()
+              })
+            }
+          })
+        }
+        /* ================= EDIT BOOK ================= */
+        function editBook(id) {
+          $.get("/Book/GetBookById?id=" + id, function (book) {
+            Swal.fire({
+              title: "Edit Book",
+              html: bookForm,
+              showCancelButton: true,
+              confirmButtonText: "Update",
+              didOpen: () => {
+                $("#swId").val(book.bookId)
+                $("#swTitle").val(book.bookTitle)
+                $("#swAuthor").val(book.bookAuthor)
+                $("#swCategory").val(book.bookCategory)
+                $("#swTotal").val(book.totalCopy)
+                $("#swAvail").val(book.availableCopies)
+                counterButtons()
+              },
+              preConfirm: () => {
+                var data = validateBook()
+                if (!data) return false
+                data.BookId = id
+                data.AvailableCopies = $("#swAvail").val()
+                return data
+              }
+            }).then((result) => {
+              if (result.isConfirmed) {
+                $.post("/Book/UpdateBook", result.value, function () {
+                  Swal.fire("Updated", "Book Updated", "success")
+                  table.ajax.reload()
+                })
+              }
+            })
+          })
+        }
+        /* ================= DELETE BOOK ================= */
+        function deleteBook(id) {
+          Swal.fire({
+            title: "Delete this book?",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes Delete"
+          })
+            .then((result) => {
+              if (result.isConfirmed) {
+                $.post("/Book/DeleteBook?id=" + id, function () {
+                  Swal.fire("Deleted", "Book Removed", "success")
+                  table.ajax.reload()
+                })
+              }
+            })
+        }
+        /* ================= VALIDATION ================= */
+        function validateBook() {
+          if (!$("#swTitle").val()) {
+            Swal.showValidationMessage("Title required")
+            return false
+          }
+          return {
+            BookTitle: $("#swTitle").val(),
+            BookAuthor: $("#swAuthor").val(),
+            BookCategory: $("#swCategory").val(),
+            TotalCopy: $("#swTotal").val()
+          }
+        }
+        /* ================= COUNTER BUTTONS ================= */
+        function counterButtons() {
+          $("#plusTotal").click(function () {
+            let v = parseInt($("#swTotal").val()) || 0
+            $("#swTotal").val(v + 1)
+          })
+          $("#minusTotal").click(function () {
+            let v = parseInt($("#swTotal").val()) || 0
+            if (v > 1) $("#swTotal").val(v - 1)
+          })
+        }
+    </script>
+}
